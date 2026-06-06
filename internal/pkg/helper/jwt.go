@@ -1,7 +1,6 @@
 package helper
 
 import (
-	"os"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -21,16 +20,6 @@ func GenerateTokenJWT(user *model.User, isRefresh bool) (string, *time.Time, err
 		expiredInSecond = config.Config.JWT.AccessExpiryInSec
 	}
 
-	privateKeyBytes, err := os.ReadFile(config.Config.JWT.PrivateKeyPathFile)
-	if err != nil {
-		return "", nil, err
-	}
-
-	privateKey, err := jwt.ParseRSAPrivateKeyFromPEM(privateKeyBytes)
-	if err != nil {
-		return "", nil, err
-	}
-
 	expiredAt := time.Now().Add(time.Second * time.Duration(expiredInSecond))
 	claims := &config.JWTClaim{
 		ID:    user.ID.String(),
@@ -43,7 +32,7 @@ func GenerateTokenJWT(user *model.User, isRefresh bool) (string, *time.Time, err
 	}
 
 	// Declare the token with the HS256 algorithm used for signing, and the claims.
-	tokenString, err := jwt.NewWithClaims(jwt.SigningMethodRS512, claims).SignedString(privateKey)
+	tokenString, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(config.Config.JWT.AccessSecret))
 	if err != nil {
 		return "", nil, err
 	}
@@ -56,14 +45,11 @@ func VerifyTokenJWT(tokenString string, isRefresh bool) (*model.User, error) {
 		user = new(model.User)
 	)
 
-	publicKeyBytes, err := os.ReadFile(config.Config.JWT.PublicKeyPathFile)
-	if err != nil {
-		return nil, err
-	}
-
-	publicKey, err := jwt.ParseRSAPublicKeyFromPEM(publicKeyBytes)
-	if err != nil {
-		return nil, err
+	var publicKey []byte
+	if isRefresh {
+		publicKey = []byte(config.Config.JWT.RefreshSecret)
+	} else {
+		publicKey = []byte(config.Config.JWT.AccessSecret)
 	}
 
 	token, err := jwt.ParseWithClaims(tokenString, &config.JWTClaim{}, func(token *jwt.Token) (interface{}, error) {

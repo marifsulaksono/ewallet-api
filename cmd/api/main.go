@@ -29,7 +29,6 @@ func main() {
 	if err != nil {
 		log.Fatalf("Error setup contract / dependecy injection: %v", err)
 	}
-	contract.Common.AutoMigrate()
 
 	// Run seeder if isSeed is true
 	seedChecker(ctx, contract, *isSeed)

@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS topups (
+  id CHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  wallet_id CHAR(36) NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
+  amount DECIMAL(20,4) NOT NULL,
+  status VARCHAR(50) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at TIMESTAMP
+);
+
+CREATE INDEX idx_topups_wallet_id ON topups(wallet_id);
+CREATE INDEX idx_topups_status ON topups(status);

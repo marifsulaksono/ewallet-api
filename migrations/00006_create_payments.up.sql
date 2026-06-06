@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS payments (
+  id CHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  wallet_id CHAR(36) NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
+  amount DECIMAL(20,4) NOT NULL,
+  status VARCHAR(50) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at TIMESTAMP
+);
+
+CREATE INDEX idx_payments_wallet_id ON payments(wallet_id);
+CREATE INDEX idx_payments_status ON payments(status);

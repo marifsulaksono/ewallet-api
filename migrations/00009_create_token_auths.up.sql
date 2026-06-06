@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS token_auths (
+  user_id CHAR(36) PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  refresh_token TEXT,
+  ip VARCHAR(255) NOT NULL
+);
