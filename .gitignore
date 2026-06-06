@@ -1,0 +1,6 @@
+logs/
+shared/
+config.yaml
+.env
+*.txt
+*.pem
