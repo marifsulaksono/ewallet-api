@@ -53,13 +53,23 @@ func (s *transactionService) Topup(ctx context.Context, userID uuid.UUID, req dt
 		return nil, response.ErrInvalidAmount
 	}
 
-	// Normalize amount
+	// Normalize & Validate Precision (Smallest Unit)
 	normalizedAmount := helper.NormalizeMoney(req.Amount)
+	if !normalizedAmount.Equal(req.Amount) {
+		return nil, response.NewCustomError(http.StatusBadRequest, "Nominal tidak boleh memiliki lebih dari 2 digit desimal", nil)
+	}
 
-	// Idempotency: Lock-at-Start
-	err := s.idempotencyCheck(ctx, idempotencyKey)
+	// Idempotency: Replay Check
+	idem, err := s.idempotencyCheck(ctx, idempotencyKey)
 	if err != nil {
 		return nil, err
+	}
+	if idem != nil && idem.ResponseCode != 0 {
+		var result model.Topup
+		if err := json.Unmarshal([]byte(*idem.ResponseBody), &result); err != nil {
+			return nil, err
+		}
+		return &result, nil
 	}
 
 	var topup *model.Topup
@@ -78,17 +88,13 @@ func (s *transactionService) Topup(ctx context.Context, userID uuid.UUID, req dt
 			return response.ErrUnauthorized
 		}
 
-		// Cek status wallet
 		if wallet.Status != constants.WalletStatusActive {
 			return response.ErrWalletSuspended
 		}
 
-		// IDs
 		topupID := uuid.New()
-		ledgerID := uuid.New()
 		newBalance := wallet.Balance.Add(normalizedAmount)
 
-		// Records
 		topup = &model.Topup{
 			ID:       topupID,
 			WalletID: req.WalletID,
@@ -97,7 +103,7 @@ func (s *transactionService) Topup(ctx context.Context, userID uuid.UUID, req dt
 		}
 
 		ledger := &model.LedgerEntry{
-			ID:            ledgerID,
+			ID:            uuid.New(),
 			WalletID:      req.WalletID,
 			Type:          constants.LedgerTypeCredit,
 			Amount:        normalizedAmount,
@@ -121,12 +127,12 @@ func (s *transactionService) Topup(ctx context.Context, userID uuid.UUID, req dt
 		return nil, err
 	}
 
-	// Idempotency: Update-at-End
+	// Idempotency: Save Response
 	if idempotencyKey != "" {
 		respBody, _ := json.Marshal(topup)
 		s.idempotencyRepo.Update(ctx, &model.IdempotencyKey{
 			IdempotencyKey: idempotencyKey,
-			ResponseCode:   200,
+			ResponseCode:   http.StatusOK,
 			ResponseBody:   strPtr(string(respBody)),
 		})
 	}
@@ -140,19 +146,28 @@ func (s *transactionService) Payment(ctx context.Context, userID uuid.UUID, req 
 		return nil, response.ErrInvalidAmount
 	}
 
-	// Normalize amount
+	// Normalize & Validate Precision (Smallest Unit)
 	normalizedAmount := helper.NormalizeMoney(req.Amount)
+	if !normalizedAmount.Equal(req.Amount) {
+		return nil, response.NewCustomError(http.StatusBadRequest, "Nominal tidak boleh memiliki lebih dari 2 digit desimal", nil)
+	}
 
-	// Idempotency: Lock-at-Start
-	err := s.idempotencyCheck(ctx, idempotencyKey)
+	// Idempotency: Replay Check
+	idem, err := s.idempotencyCheck(ctx, idempotencyKey)
 	if err != nil {
 		return nil, err
+	}
+	if idem != nil && idem.ResponseCode != 0 {
+		var result model.Payment
+		if err := json.Unmarshal([]byte(*idem.ResponseBody), &result); err != nil {
+			return nil, err
+		}
+		return &result, nil
 	}
 
 	var payment *model.Payment
 	// Update wallet balance (atomic)
 	if err := s.txManager.RunInTransaction(ctx, func(ctx context.Context) error {
-		// Cek wallet ownership with lock
 		wallet, err := s.walletRepo.GetByIDForUpdate(ctx, req.WalletID)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -165,22 +180,17 @@ func (s *transactionService) Payment(ctx context.Context, userID uuid.UUID, req 
 			return response.ErrUnauthorized
 		}
 
-		// Cek status wallet
 		if wallet.Status != constants.WalletStatusActive {
 			return response.ErrWalletSuspended
 		}
 
-		// Cek saldo
 		if wallet.Balance.LessThan(normalizedAmount) {
 			return response.ErrInsufficientBalance
 		}
 
-		// IDs
 		paymentID := uuid.New()
-		ledgerID := uuid.New()
 		newBalance := wallet.Balance.Sub(normalizedAmount)
 
-		// Records
 		payment = &model.Payment{
 			ID:       paymentID,
 			WalletID: req.WalletID,
@@ -189,7 +199,7 @@ func (s *transactionService) Payment(ctx context.Context, userID uuid.UUID, req 
 		}
 
 		ledger := &model.LedgerEntry{
-			ID:            ledgerID,
+			ID:            uuid.New(),
 			WalletID:      req.WalletID,
 			Type:          constants.LedgerTypeDebit,
 			Amount:        normalizedAmount,
@@ -213,12 +223,12 @@ func (s *transactionService) Payment(ctx context.Context, userID uuid.UUID, req 
 		return nil, err
 	}
 
-	// Idempotency: Update-at-End
+	// Idempotency: Save Response
 	if idempotencyKey != "" {
 		respBody, _ := json.Marshal(payment)
 		s.idempotencyRepo.Update(ctx, &model.IdempotencyKey{
 			IdempotencyKey: idempotencyKey,
-			ResponseCode:   200,
+			ResponseCode:   http.StatusOK,
 			ResponseBody:   strPtr(string(respBody)),
 		})
 	}
@@ -232,29 +242,36 @@ func (s *transactionService) Transfer(ctx context.Context, userID uuid.UUID, req
 		return nil, response.ErrInvalidAmount
 	}
 
-	// Cek wallet tidak sama
 	if req.FromWalletID == req.ToWalletID {
 		return nil, response.NewCustomError(http.StatusBadRequest, "Tidak bisa mentransfer ke wallet yang sama", nil)
 	}
 
-	// Normalize amount
+	// Normalize & Validate Precision (Smallest Unit)
 	normalizedAmount := helper.NormalizeMoney(req.Amount)
+	if !normalizedAmount.Equal(req.Amount) {
+		return nil, response.NewCustomError(http.StatusBadRequest, "Nominal tidak boleh memiliki lebih dari 2 digit desimal", nil)
+	}
 
-	// Idempotency: Lock-at-Start
-	err := s.idempotencyCheck(ctx, idempotencyKey)
+	// Idempotency: Replay Check
+	idem, err := s.idempotencyCheck(ctx, idempotencyKey)
 	if err != nil {
 		return nil, err
 	}
+	if idem != nil && idem.ResponseCode != 0 {
+		var result model.Transfer
+		if err := json.Unmarshal([]byte(*idem.ResponseBody), &result); err != nil {
+			return nil, err
+		}
+		return &result, nil
+	}
 
 	var transfer *model.Transfer
-	// Execute atomic transaction with deadlock prevention
 	id1, id2 := req.FromWalletID, req.ToWalletID
 	if id1.String() > id2.String() {
 		id1, id2 = id2, id1
 	}
 
 	if err := s.txManager.RunInTransaction(ctx, func(ctx context.Context) error {
-		// Lock wallets in fixed order
 		w1, err := s.walletRepo.GetByIDForUpdate(ctx, id1)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -271,7 +288,6 @@ func (s *transactionService) Transfer(ctx context.Context, userID uuid.UUID, req
 			return err
 		}
 
-		// Re-fetch fromWallet and toWallet from the locked ones
 		var fromWallet, toWallet *model.Wallet
 		if id1 == req.FromWalletID {
 			fromWallet, toWallet = w1, w2
@@ -279,7 +295,6 @@ func (s *transactionService) Transfer(ctx context.Context, userID uuid.UUID, req
 			fromWallet, toWallet = w2, w1
 		}
 
-		// Validation
 		if fromWallet.UserID != userID {
 			return response.ErrUnauthorized
 		}
@@ -293,14 +308,7 @@ func (s *transactionService) Transfer(ctx context.Context, userID uuid.UUID, req
 			return response.NewCustomError(http.StatusBadRequest, "Currency mismatch: transfer hanya didukung antar currency yang sama", nil)
 		}
 
-		// IDs
 		transferID := uuid.New()
-		debitLedgerID := uuid.New()
-		creditLedgerID := uuid.New()
-		fromNewBalance := fromWallet.Balance.Sub(normalizedAmount)
-		toNewBalance := toWallet.Balance.Add(normalizedAmount)
-
-		// Records
 		transfer = &model.Transfer{
 			ID:           transferID,
 			FromWalletID: req.FromWalletID,
@@ -310,37 +318,28 @@ func (s *transactionService) Transfer(ctx context.Context, userID uuid.UUID, req
 			Status:       constants.TransactionStatusSuccess,
 		}
 
-		debitLedger := &model.LedgerEntry{
-			ID:            debitLedgerID,
-			WalletID:      req.FromWalletID,
-			Type:          constants.LedgerTypeDebit,
-			Amount:        normalizedAmount,
-			BalanceAfter:  fromNewBalance,
-			ReferenceType: constants.ReferenceTypeTransferOut,
-			ReferenceID:   &transferID,
-			Description:   strPtr(fmt.Sprintf("Transfer out to wallet %s", req.ToWalletID)),
-		}
-
-		creditLedger := &model.LedgerEntry{
-			ID:            creditLedgerID,
-			WalletID:      req.ToWalletID,
-			Type:          constants.LedgerTypeCredit,
-			Amount:        normalizedAmount,
-			BalanceAfter:  toNewBalance,
-			ReferenceType: constants.ReferenceTypeTransferIn,
-			ReferenceID:   &transferID,
-			Description:   strPtr(fmt.Sprintf("Transfer in from wallet %s", req.FromWalletID)),
-		}
-
 		if err := s.transferRepo.Create(ctx, transfer); err != nil {
 			return err
 		}
-		if err := s.ledgerRepo.Create(ctx, debitLedger); err != nil {
+		
+		// Ledgers
+		if err := s.ledgerRepo.Create(ctx, &model.LedgerEntry{
+			ID: uuid.New(), WalletID: req.FromWalletID, Type: constants.LedgerTypeDebit,
+			Amount: normalizedAmount, BalanceAfter: fromWallet.Balance.Sub(normalizedAmount),
+			ReferenceType: constants.ReferenceTypeTransferOut, ReferenceID: &transferID,
+			Description: strPtr(fmt.Sprintf("Transfer out to %s", req.ToWalletID)),
+		}); err != nil {
 			return err
 		}
-		if err := s.ledgerRepo.Create(ctx, creditLedger); err != nil {
+		if err := s.ledgerRepo.Create(ctx, &model.LedgerEntry{
+			ID: uuid.New(), WalletID: req.ToWalletID, Type: constants.LedgerTypeCredit,
+			Amount: normalizedAmount, BalanceAfter: toWallet.Balance.Add(normalizedAmount),
+			ReferenceType: constants.ReferenceTypeTransferIn, ReferenceID: &transferID,
+			Description: strPtr(fmt.Sprintf("Transfer in from %s", req.FromWalletID)),
+		}); err != nil {
 			return err
 		}
+
 		if err := s.walletRepo.UpdateBalance(ctx, req.FromWalletID, normalizedAmount.Neg()); err != nil {
 			return err
 		}
@@ -352,12 +351,12 @@ func (s *transactionService) Transfer(ctx context.Context, userID uuid.UUID, req
 		return nil, err
 	}
 
-	// Idempotency: Update-at-End
+	// Idempotency: Save Response
 	if idempotencyKey != "" {
 		respBody, _ := json.Marshal(transfer)
 		s.idempotencyRepo.Update(ctx, &model.IdempotencyKey{
 			IdempotencyKey: idempotencyKey,
-			ResponseCode:   200,
+			ResponseCode:   http.StatusOK,
 			ResponseBody:   strPtr(string(respBody)),
 		})
 	}
@@ -366,24 +365,16 @@ func (s *transactionService) Transfer(ctx context.Context, userID uuid.UUID, req
 }
 
 func (s *transactionService) ListTransactions(ctx context.Context, userID uuid.UUID, req dto.TransactionHistoryRequest) ([]model.LedgerEntry, int64, error) {
-	// Validasi wallet ownership
 	wallet, err := s.walletRepo.GetByID(ctx, req.WalletID)
 	if err != nil {
 		return nil, 0, err
 	}
-
 	if wallet.UserID != userID {
 		return nil, 0, response.ErrUnauthorized
 	}
-
-	// Parse to filter struct
-	filter := req.ParseToFilter()
-
-	// Get ledger entries
-	return s.ledgerRepo.FindAll(ctx, filter)
+	return s.ledgerRepo.FindAll(ctx, req.ParseToFilter())
 }
 
-// GetTransactionDetail mengambil detail transaksi berdasarkan ledger ID
 func (s *transactionService) GetTransactionDetail(ctx context.Context, userID uuid.UUID, ledgerID uuid.UUID) (interface{}, error) {
 	ledger, err := s.ledgerRepo.GetByID(ctx, ledgerID)
 	if err != nil {
@@ -393,17 +384,14 @@ func (s *transactionService) GetTransactionDetail(ctx context.Context, userID uu
 		return nil, err
 	}
 
-	// Validasi wallet ownership
 	wallet, err := s.walletRepo.GetByID(ctx, ledger.WalletID)
 	if err != nil {
 		return nil, err
 	}
-
 	if wallet.UserID != userID {
 		return nil, response.ErrUnauthorized
 	}
 
-	// Ambil detail berdasarkan reference type
 	if ledger.ReferenceID == nil {
 		return ledger, nil
 	}
@@ -411,13 +399,10 @@ func (s *transactionService) GetTransactionDetail(ctx context.Context, userID uu
 	switch ledger.ReferenceType {
 	case constants.ReferenceTypeTopup:
 		return s.topupRepo.GetByID(ctx, *ledger.ReferenceID)
-
 	case constants.ReferenceTypePayment:
 		return s.paymentRepo.GetByID(ctx, *ledger.ReferenceID)
-
 	case constants.ReferenceTypeTransferOut, constants.ReferenceTypeTransferIn:
 		return s.transferRepo.GetByID(ctx, *ledger.ReferenceID)
-
 	default:
 		return ledger, nil
 	}
@@ -427,21 +412,23 @@ func strPtr(s string) *string {
 	return &s
 }
 
-func (s *transactionService) idempotencyCheck(ctx context.Context, idempotencyKey string) error {
-	if idempotencyKey != "" {
-		err := s.idempotencyRepo.Create(ctx, &model.IdempotencyKey{
-			IdempotencyKey: idempotencyKey,
-		})
-		if err != nil {
-			existing, _ := s.idempotencyRepo.Get(ctx, idempotencyKey)
-			if existing != nil {
-				if existing.ResponseCode != 0 {
-					return response.ErrDuplicateTransaction
-				}
-				return response.NewCustomError(http.StatusConflict, "Transaksi dengan idempotency key ini sedang diproses. Silakan coba lagi nanti.", nil)
-			}
-			return err
-		}
+func (s *transactionService) idempotencyCheck(ctx context.Context, idempotencyKey string) (*model.IdempotencyKey, error) {
+	if idempotencyKey == "" {
+		return nil, nil
 	}
-	return nil
+
+	err := s.idempotencyRepo.Create(ctx, &model.IdempotencyKey{
+		IdempotencyKey: idempotencyKey,
+	})
+	if err != nil {
+		existing, errGet := s.idempotencyRepo.Get(ctx, idempotencyKey)
+		if errGet != nil {
+			return nil, errGet
+		}
+		if existing.ResponseCode == 0 {
+			return nil, response.NewCustomError(http.StatusConflict, "Transaksi sedang diproses", nil)
+		}
+		return existing, nil
+	}
+	return nil, nil
 }

@@ -2,10 +2,10 @@ package helper
 
 import "github.com/shopspring/decimal"
 
-// NormalizeMoney memastikan precision 4 desimal dengan pembulatan banker's rounding
-// Sesuai dengan tipe database DECIMAL(20,4)
+// NormalizeMoney memastikan precision 2 desimal dengan pembulatan banker's rounding
+// Sesuai dengan tipe database DECIMAL(20,2)
 func NormalizeMoney(amount decimal.Decimal) decimal.Decimal {
-	return amount.Round(4)
+	return amount.Round(2)
 }
 
 // IsValidAmount mengecek apakah amount positif

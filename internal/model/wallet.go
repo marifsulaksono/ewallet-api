@@ -12,7 +12,7 @@ type Wallet struct {
 	ID       uuid.UUID       `gorm:"type:char(36);primaryKey" json:"id"`
 	UserID   uuid.UUID       `gorm:"type:char(36);index" json:"user_id"`
 	Currency string          `gorm:"type:varchar(3);index" json:"currency"`
-	Balance  decimal.Decimal `gorm:"type:decimal(20,4)" json:"balance"`
+	Balance  decimal.Decimal `gorm:"type:decimal(20,2)" json:"balance"`
 	Status   string          `gorm:"type:varchar(50);default:'ACTIVE'" json:"status"`
 	Model    `json:"-"`
 }
@@ -27,8 +27,8 @@ type LedgerEntry struct {
 	ID            uuid.UUID       `gorm:"type:char(36);primaryKey" json:"id"`
 	WalletID      uuid.UUID       `gorm:"type:char(36);index" json:"wallet_id"`
 	Type          string          `gorm:"type:varchar(50);index" json:"type"` // DEBIT or CREDIT
-	Amount        decimal.Decimal `gorm:"type:decimal(20,4)" json:"amount"`
-	BalanceAfter  decimal.Decimal `gorm:"type:decimal(20,4)" json:"balance_after"`
+	Amount        decimal.Decimal `gorm:"type:decimal(20,2)" json:"amount"`
+	BalanceAfter  decimal.Decimal `gorm:"type:decimal(20,2)" json:"balance_after"`
 	ReferenceType string          `gorm:"type:varchar(50);index" json:"reference_type"` // TOPUP, PAYMENT, TRANSFER_OUT, TRANSFER_IN
 	ReferenceID   *uuid.UUID      `gorm:"type:char(36);index" json:"reference_id"`
 	Description   *string         `gorm:"type:text" json:"description"`
@@ -55,7 +55,7 @@ type LedgerFilter struct {
 type Topup struct {
 	ID       uuid.UUID       `gorm:"type:char(36);primaryKey" json:"id"`
 	WalletID uuid.UUID       `gorm:"type:char(36);index" json:"wallet_id"`
-	Amount   decimal.Decimal `gorm:"type:decimal(20,4)" json:"amount"`
+	Amount   decimal.Decimal `gorm:"type:decimal(20,2)" json:"amount"`
 	Status   string          `gorm:"type:varchar(50);index" json:"status"`
 	Model    `json:"-"`
 }
@@ -69,7 +69,7 @@ func (Topup) TableName() string {
 type Payment struct {
 	ID       uuid.UUID       `gorm:"type:char(36);primaryKey" json:"id"`
 	WalletID uuid.UUID       `gorm:"type:char(36);index" json:"wallet_id"`
-	Amount   decimal.Decimal `gorm:"type:decimal(20,4)" json:"amount"`
+	Amount   decimal.Decimal `gorm:"type:decimal(20,2)" json:"amount"`
 	Status   string          `gorm:"type:varchar(50);index" json:"status"`
 	Model    `json:"-"`
 }
@@ -84,7 +84,7 @@ type Transfer struct {
 	ID           uuid.UUID       `gorm:"type:char(36);primaryKey" json:"id"`
 	FromWalletID uuid.UUID       `gorm:"type:char(36);index" json:"from_wallet_id"`
 	ToWalletID   uuid.UUID       `gorm:"type:char(36);index" json:"to_wallet_id"`
-	Amount       decimal.Decimal `gorm:"type:decimal(20,4)" json:"amount"`
+	Amount       decimal.Decimal `gorm:"type:decimal(20,2)" json:"amount"`
 	Currency     string          `gorm:"type:varchar(3)" json:"currency"`
 	Status       string          `gorm:"type:varchar(50);index" json:"status"`
 	Model        `json:"-"`
