@@ -1,117 +1,86 @@
-# Go Boilerplate
+# E-Wallet API
 
-A clean architecture scalable and maintainable Go boilerplate project using Echo, JWT, GORM, Redis, and more.
+A scalable and secure E-Wallet API built with Go, focusing on consistent transactional operations for financial data.
 
 ## Table of Contents
 
-* [Overview](#overview)
-* [Tech Stack](#tech-stack)
-* [Getting Started](#getting-started)
-* [Installation](#installation)
-* [Running the Project](#running-the-project)
-* [Contact](#contact)
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Tech Stack](#tech-stack)
+- [API Documentation](#api-documentation)
+- [Installation](#installation)
+- [Running the Project](#running-the-project)
+- [Contact](#contact)
 
 ## Overview
 
-This project is a boilerplate template that provides a basic structure with a clean architecture implementation for building scalable and maintainable Go applications. It includes features such as authentication using JWT, database interaction using GORM, and temporary storage using Redis.
+This project is an E-Wallet API implemented with clean architecture principles. It provides robust endpoints for managing user wallets, performing top-ups, making payments, and transferring funds between wallets.
 
-You can use this repository for your template project by click [use this template](https://github.com/new?template_name=go-boilerplate&template_owner=marifsulaksono)
+The system emphasizes **data consistency** by employing atomic database transactions (`RunInTransaction`) and database-level constraints to ensure financial integrity, preventing issues such as negative balances or race conditions.
+
+## Key Features
+
+- **Transactional Consistency:** Atomic operations across wallet balance updates and ledger entries.
+- **Concurrency Control:** Utilizes `SELECT FOR UPDATE` locking to prevent race conditions during concurrent balance modifications.
+- **Database Constraints:** Enforces non-negative balances at the database level.
+- **Idempotency:** Support for idempotency keys to prevent duplicate transaction processing.
+- **Clean Architecture:** Separated concerns between API, Service, Repository, and Model layers.
 
 ## Tech Stack
 
-* Go 1.23 (See [installation](https://go.dev/doc/install))
-* Echo V4 (See [documentation](https://echo.labstack.com/docs))
-* JWT V5 (See [documentation]([https://echo.labstack.com/docs](https://pkg.go.dev/github.com/golang-jwt/jwt/v5)))
-* Postgres/MySQL/SQLServer (See installation of [MySQL](https://dev.mysql.com/doc/mysql-getting-started/en/) | [Postgresql](https://www.postgresql.org/docs/current/tutorial-install.html) | [SQL Server](https://learn.microsoft.com/en-us/sql/database-engine/install-windows/install-sql-server?view=sql-server-ver16))
-* GORM (See [documentation](https://gorm.io/docs/))
-* Redis (See [documentation](https://redis.io/docs/latest/develop/))
-* Viper (See [documentation](https://pkg.go.dev/github.com/dvln/viper))
-* Logrus (See [documentation](https://pkg.go.dev/github.com/sirupsen/logrus))
+- Go 1.25
+- Echo V4 (Web Framework)
+- MySQL (GORM)
+- Redis (Caching & Idempotency)
+- JWT V5 (Authentication)
+- `testify` & `gomock` (Testing)
+- `viper` (Configuration)
+- `logrus` (Logging)
+
+## API Documentation
+
+The API endpoints are documented using the OpenAPI specification. You can find the documentation file at:
+`specs/openapi.yaml`
 
 ## Folder Structure
+
 ```
-go-echo-boilerplate/  
-├── cmd/                 # Entry point for the application
-│   └── api/             # REST API starter
-├── internal/            # Internal application logic
-│   ├── api/             # REST API core logic
-│   │   ├── controller/  # Handles request & response processing
-│   │      ├── v1/       # Controller V1 Group
-│   │         ├── dto/   # Data transfer objects (request & response)
-│   │   ├── middleware/  # Custom middleware implementations
-│   │   ├── routes/      # API route definitions
-│   │      ├── v1/       # Routes V1 Group
-│   ├── config/          # Configuration & dependency injection
-│   ├── constants/       # Global constant variables
-│   ├── contract/        # Dependency injection contracts
-│   │   ├── common/      # Third-party dependencies
-│   │   ├── repository/  # Repository layer contracts
-│   │   └── service/     # Service layer contracts
-│   ├── migrations/      # Database migration files
-│   ├── model/           # Database models/entities
-│   ├── pkg/             # Utility functions & helpers
-│   │   ├── helper/      # Global helper function
-│   │   ├── utils/       # Global library used to utility
-│   ├── repository/      # Data access layer
-│   │   ├── interfaces/  # Repository interface definitions
-│   └── service/         # Business logic layer
-│   │   ├── interfaces/  # Service interface definitions
-│   │   ├── test/        # Service unit test
-├── logs/                # Application log files
-├── seeder/              # Seeder
-├── pkg/                 # Shared third party libraries
-└── .env                 # Environment variables
-└── Makefile             # Command Shortcut
+ewallet-api/
+├── cmd/                 # Application entry points
+├── internal/            # Business logic and layers
+│   ├── api/             # Controllers, routes, middleware
+│   ├── repository/      # Data access layer (with transactional support)
+│   ├── service/         # Business logic layer
+│   ├── model/           # Database models
+│   └── pkg/             # Helper utilities (Context, JWT, Crypto)
+├── migrations/          # SQL migration files
+├── specs/               # API specifications (OpenAPI)
+└── Makefile             # Command Shortcuts
 ```
 
 ## Getting Started
 
 ### Installation
 
-To install this project, clone the repository from GitHub:
-
-* `git clone https://github.com/marifsulaksono/go-boilerplate.git`
-* Copy file `.env.example` and rename to `.env`
-  ```sh
-  cp .env.example .env
-  ```
-* Adjust variable `.env` file according to the configuration in your local environment
+1. Clone the repository:
+   ```sh
+   git clone <repository-url>
+   ```
+2. Setup environment variables:
+   ```sh
+   cp .env.example .env
+   # Adjust .env file as needed
+   ```
 
 ### Running the Project
 
-To run the project, use one of the following commands:
-
-* `make run` (using Makefile)
-* `go run cmd/api/main.go` (without Makefile)
-
-### Using Docker
-
-To build and run the project using Docker, use one of the following commands:
-
-* `docker build -t go-boilerplate:1.0` (using Dockerfile)
-* `docker compose up --build` (using Docker Compose)
-
-### Testing
-
-To run your testing, make sure you have generate mock folder and prepared file ```./shared/coverage/cover.out``` to store testing logs. you can use this following command:
-
-`make mock` (using Makefile)
-
-after generate mock files, use this following command to run all your testings:
-
-`make test` (using Makefile)
-
-it will be store the testing logs, to generate html version, use this following command:
-
-`make coverage` (using Makefile)
-
-> [!NOTE]
-> In this project, we used `bou.monkey` to patch unmocked function to reach perfect coverage, it will be need some configuration on your computer, please used with your needed or contact me for help.
+- `make run` - Run the API server.
+- `make mock` - Regenerate mocks for testing.
+- `make test` - Run all unit tests to ensure system integrity.
 
 ## Contact
-----------
 
-For more information or to report issues, please contact me at:
+For more information, please contact:
 
-* [LinkedIn](https://www.linkedin.com/in/marifsulaksono/)
-* [Email](mailto:marifsulaksono@gmail.com)
+- [LinkedIn](https://www.linkedin.com/in/marifsulaksono/)
+- [Email](mailto:marifsulaksono@gmail.com)
