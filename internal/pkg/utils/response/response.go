@@ -15,6 +15,13 @@ type JSONResponse struct {
 	Metadata interface{} `json:"metadata,omitempty"`
 }
 
+type PaginationMeta struct {
+	Page      int   `json:"page"`
+	Limit     int   `json:"limit"`
+	Total     int64 `json:"total"`
+	TotalPage int64 `json:"total_page"`
+}
+
 func BuildSuccessResponse(c echo.Context, statusCode int, message string, data any, metadata any) error {
 	return c.JSON(statusCode, JSONResponse{
 		Code:     constants.RESPONSE_SUCCESS,

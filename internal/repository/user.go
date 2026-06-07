@@ -57,13 +57,6 @@ func (r *userRepository) GetByEmail(ctx context.Context, email string) (data *mo
 }
 
 func (r *userRepository) Create(ctx context.Context, payload *model.User) (string, error) {
-	userID, ok := ctx.Value("user_id").(string)
-	if !ok || userID == "" {
-		payload.CreatedBy = ""
-	} else {
-		payload.CreatedBy = userID
-	}
-
 	err := r.DB.WithContext(ctx).Create(&payload).Clauses(clause.Returning{
 		Columns: []clause.Column{
 			{Name: "id"},
@@ -74,12 +67,6 @@ func (r *userRepository) Create(ctx context.Context, payload *model.User) (strin
 }
 
 func (r *userRepository) Update(ctx context.Context, payload *model.User, id uuid.UUID) (string, error) {
-	userID, ok := ctx.Value("user_id").(string)
-	if !ok || userID == "" {
-		payload.UpdatedBy = ""
-	} else {
-		payload.UpdatedBy = userID
-	}
 	err := r.DB.Model(&model.User{}).Where("id = ?", id).Updates(payload).Error
 	if err != nil {
 		return "", err

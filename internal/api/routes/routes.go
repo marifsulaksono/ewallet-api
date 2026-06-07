@@ -26,9 +26,13 @@ func RouteV1(av *APIVersion) {
 	userController := controllerv1.NewUserController(av.Contract.Service)
 	authController := controllerv1.NewAuthController(av.Contract.Service)
 	roleController := controllerv1.NewRoleController(av.Contract.Service)
+	walletController := controllerv1.NewWalletController(av.Contract.Service)
+	transactionController := controllerv1.NewTransactionController(av.Contract.Service)
 
 	av.Api.Use(middleware.LogMiddleware) // use middleware logger
 	v1.UserRoutes(av.Api, userController)
 	v1.AuthRoutes(av.Api, authController)
 	v1.RoleRoutes(av.Api, roleController)
+	v1.WalletRoutes(av.Api, walletController, transactionController)
+	v1.TransactionRoutes(av.Api, transactionController)
 }
