@@ -1,5 +1,5 @@
 # Stage 1: Build the Go application
-FROM golang:1.24-alpine AS builder
+FROM golang:1.25-alpine AS builder
 
 # Set the working directory inside the container
 WORKDIR /app
@@ -11,11 +11,8 @@ RUN go mod download
 # Copy the entire application source
 COPY . .
 
-# Install necessary dependencies (e.g., certificates)
-RUN apk --no-cache add ca-certificates
-
-# Build the Go application statically
-RUN go build -ldflags="-w -s -extldflags '-static'" -o myapp ./cmd/api
+# Build the API binary
+RUN go build -ldflags="-w -s" -o myapp ./cmd/api
 
 # Stage 2: Create a minimal runtime container
 FROM alpine:latest
@@ -23,15 +20,15 @@ FROM alpine:latest
 # Set working directory
 WORKDIR /app
 
-# Copy certificate bundle for HTTPS communication
-COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+# Install necessary dependencies (e.g., certificates)
+RUN apk --no-cache add ca-certificates
 
-# Copy built binary and .env file
+# Copy built binaries
 COPY --from=builder /app/myapp .
 COPY --from=builder /app/.env .env
 
-# Expose port 8080
+# Expose port
 EXPOSE 8080
 
-# Command to run the binary
+# Command to run the api server
 CMD ["./myapp"]

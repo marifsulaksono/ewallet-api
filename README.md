@@ -74,9 +74,24 @@ ewallet-api/
 
 ### Running the Project
 
+#### Locally
+
 - `make run` - Run the API server.
 - `make mock` - Regenerate mocks for testing.
 - `make test` - Run all unit tests to ensure system integrity.
+
+#### With Docker
+
+1. Ensure you have Docker and Docker Compose installed.
+2. Build and run the containers:
+   ```sh
+   docker-compose up --build
+   ```
+3. Run migrations (since it's not automated in Docker):
+   ```sh
+   # Run migrations from your local machine
+   go run cmd/migration/main.go up
+   ```
 
 ## Contact
 

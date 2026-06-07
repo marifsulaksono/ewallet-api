@@ -74,10 +74,7 @@ func Load(ctx context.Context, isEnvFile bool) error {
 
 // use this function if using file .env
 func loadEnvFile() error {
-	err := godotenv.Load(".env")
-	if err != nil {
-		return err
-	}
+	_ = godotenv.Load(".env")
 	viper.AutomaticEnv()
 
 	return nil

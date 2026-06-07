@@ -60,6 +60,8 @@ func (db *Database) ConnectDatabase(ctx context.Context, database string) (DB *g
 		}
 	}
 
+	log.Println("Database connected successfully")
+
 	return DB, nil
 }
 
